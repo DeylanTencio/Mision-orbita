@@ -172,4 +172,74 @@ def seleccionarDestino():
 
     indiceDestino = opcion - 1
     return indiceDestino
-    
+
+# ------------------------------------------------------------
+# Funciones de preparación y autorización (Avance 1 y Ej. 5)
+# ------------------------------------------------------------
+def calcularRecursosRequeridos(diasViaje, tripulantes):
+    """
+    Propósito: calcula los recursos que necesita la misión.
+    Parámetros: diasViaje (int): días del viaje de ida.
+                tripulantes (int): cantidad de tripulantes.
+    Retorna: requeridos (dict): combustibleIda, combustibleRegreso,
+             combustibleTotal, oxigeno, energia y provisiones requeridos.
+    """
+    combustibleIda = diasViaje * CONSUMO_COMBUSTIBLE_DIA
+    combustibleRegreso = diasViaje * CONSUMO_COMBUSTIBLE_DIA
+    requeridos = {
+        "combustibleIda": combustibleIda,
+        "combustibleRegreso": combustibleRegreso,
+        "combustibleTotal": combustibleIda + combustibleRegreso + RESERVA_COMBUSTIBLE,
+        "oxigeno": diasViaje * tripulantes * CONSUMO_OXIGENO_TRIPULANTE_DIA + EMERGENCIA_OXIGENO,
+        "energia": diasViaje * CONSUMO_ENERGIA_DIA + ENERGIA_EXPLORACION,
+        "provisiones": diasViaje * tripulantes * CONSUMO_PROVISIONES_TRIPULANTE_DIA
+                       + PROVISIONES_ADICIONALES,
+    }
+    return requeridos
+
+
+def prepararMision():
+    """
+    Propósito: solicita los datos de una nueva misión y crea su estado.
+    Parámetros: ninguno.
+    Retorna: mision (dict): estado inicial completo de la misión.
+    """
+    print("\n--- Preparar nueva misión ---")
+    nombre = input("Nombre de la misión: ").strip()
+    while nombre == "":
+        print("El nombre no puede quedar vacío.")
+        nombre = input("Nombre de la misión: ").strip()
+
+    tripulantes = leerEnteroPositivo("Cantidad de tripulantes: ", 1)
+    indiceDestino = seleccionarDestino()
+    destino = INFO_DESTINOS[indiceDestino]
+    combustible = leerEnteroPositivo("Combustible disponible: ", 0)
+    oxigeno = leerEnteroPositivo("Oxígeno disponible: ", 0)
+    energia = leerEnteroPositivo("Energía disponible: ", 0)
+    provisiones = leerEnteroPositivo("Provisiones disponibles: ", 0)
+
+    requeridos = calcularRecursosRequeridos(destino["diasIda"], tripulantes)
+
+    # Diccionario con todo el estado; el combustible de regreso se guarda explícito
+    mision = {
+        "nombre": nombre,
+        "tripulantes": tripulantes,
+        "destino": destino["nombre"],
+        "diasViaje": destino["diasIda"],
+        "combustible": combustible,
+        "combustibleIda": requeridos["combustibleIda"],
+        "combustibleRegreso": requeridos["combustibleRegreso"],
+        "oxigeno": oxigeno,
+        "energia": energia,
+        "provisiones": provisiones,
+        "diasTranscurridos": 0,
+        "puntos": 0,
+        "muestras": 0,
+        "actividades": 0,
+        "exploracionRealizada": False,
+        "estado": ESTADO_PREPARADA,
+        "diasSupervivencia": 0,
+        "recursoCritico": "",
+    }
+    return mision
+
