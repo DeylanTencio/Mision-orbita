@@ -243,3 +243,112 @@ def prepararMision():
     }
     return mision
 
+def verificarCombustible(combustible, combustibleIda, combustibleRegreso):
+    """
+    Propósito: verifica si el combustible cubre ida, regreso y reserva,
+               y advierte cuando el margen adicional es bajo.
+    Parámetros: combustible (int): combustible disponible.
+                combustibleIda (int): combustible para llegar.
+                combustibleRegreso (int): combustible para regresar.
+    Retorna: tupla (suficiente: bool, combustibleAdicional: int).
+    """
+    combustibleTotal = combustibleIda + combustibleRegreso + RESERVA_COMBUSTIBLE
+    combustibleAdicional = combustible - combustibleTotal
+    suficiente = combustible >= combustibleTotal
+
+    print(f"Combustible disponible: {combustible} unidades")
+    print(f"Combustible para llegar: {combustibleIda} unidades")
+    print(f"Combustible para regresar: {combustibleRegreso} unidades")
+    print(f"Reserva de combustible: {RESERVA_COMBUSTIBLE} unidades")
+    print(f"Combustible total requerido: {combustibleTotal} unidades")
+    print(f"Combustible adicional: {combustibleAdicional} unidades")
+
+    if suficiente:
+        if combustibleAdicional < MARGEN_COMBUSTIBLE_MINIMO:
+            print("Advertencia: el margen adicional de combustible es bajo.")
+    elif combustible >= combustibleIda:
+        # Caso clave: alcanza para llegar pero no para volver
+        print("El combustible solo alcanza para llegar al destino, no para regresar.")
+    else:
+        print("El combustible no alcanza ni siquiera para llegar al destino.")
+
+    return suficiente, combustibleAdicional
+
+
+def verificarRecursosTripulacion(oxigeno, oxigenoRequerido, provisiones, provisionesRequeridas):
+    """
+    Propósito: verifica si hay oxígeno y provisiones para la tripulación.
+    Parámetros: oxigeno (int), oxigenoRequerido (int),
+                provisiones (int), provisionesRequeridas (int).
+    Retorna: abastecida (bool): True si ambos recursos alcanzan.
+    """
+    abastecida = oxigeno >= oxigenoRequerido and provisiones >= provisionesRequeridas
+
+    if abastecida:
+        print("La nave posee recursos suficientes para la tripulación.")
+    else:
+        print("La nave no posee recursos suficientes para la tripulación.")
+
+    return abastecida
+
+
+def determinarNivelRiesgo(combustibleAdicional, tripulacionAbastecida):
+    """
+    Propósito: clasifica el riesgo de la misión según el margen de combustible
+               y el soporte de la tripulación.
+    Parámetros: combustibleAdicional (int): combustible sobrante tras cubrir la misión.
+                tripulacionAbastecida (bool): resultado de verificarRecursosTripulacion.
+    Retorna: nivelRiesgo (str): "ALTO", "MEDIO" o "BAJO".
+    """
+    if combustibleAdicional < 0 or not tripulacionAbastecida:
+        nivelRiesgo = RIESGO_ALTO
+    elif combustibleAdicional < MARGEN_COMBUSTIBLE_MINIMO:
+        nivelRiesgo = RIESGO_MEDIO
+    else:
+        nivelRiesgo = RIESGO_BAJO
+
+    return nivelRiesgo
+
+
+def autorizarLanzamiento(mision, bitacora):
+    """
+    Propósito: evalúa todas las condiciones de lanzamiento, actualiza el
+               estado de la misión y registra el resultado en la bitácora.
+    Parámetros: mision (dict): estado de la misión.
+                bitacora (list): eventos de la misión.
+    Retorna: autorizado (bool): True si el lanzamiento fue autorizado.
+    """
+    requeridos = calcularRecursosRequeridos(mision["diasViaje"], mision["tripulantes"])
+
+    print(f"\n--- Evaluación de lanzamiento: {mision['nombre']} ---")
+    print(f"Destino: {mision['destino']} | Tripulantes: {mision['tripulantes']} | "
+          f"Duración del viaje de ida: {mision['diasViaje']} días")
+    print(f"Oxígeno requerido: {requeridos['oxigeno']} | disponible: {mision['oxigeno']}")
+    print(f"Energía requerida: {requeridos['energia']} | disponible: {mision['energia']}")
+    print(f"Provisiones requeridas: {requeridos['provisiones']} | "
+          f"disponibles: {mision['provisiones']}")
+
+    combustibleSuficiente, combustibleAdicional = verificarCombustible(
+        mision["combustible"], requeridos["combustibleIda"], requeridos["combustibleRegreso"])
+    tripulacionAbastecida = verificarRecursosTripulacion(
+        mision["oxigeno"], requeridos["oxigeno"],
+        mision["provisiones"], requeridos["provisiones"])
+    energiaSuficiente = mision["energia"] >= requeridos["energia"]
+    if not energiaSuficiente:
+        print("La energía disponible no es suficiente.")
+
+    nivelRiesgo = determinarNivelRiesgo(combustibleAdicional, tripulacionAbastecida)
+    print(f"Nivel de riesgo: {nivelRiesgo}")
+
+    # Se autoriza solo si se cumplen las tres verificaciones
+    autorizado = combustibleSuficiente and tripulacionAbastecida and energiaSuficiente
+    if autorizado:
+        mision["estado"] = ESTADO_AUTORIZADA
+        print("Lanzamiento autorizado.")
+        bitacora.append(f"Lanzamiento autorizado. Riesgo {nivelRiesgo}.")
+    else:
+        mision["estado"] = ESTADO_NO_AUTORIZADA
+        print("Lanzamiento no autorizado. La misión debe ser revisada.")
+        bitacora.append("Lanzamiento no autorizado.")
+
+    return autorizado
