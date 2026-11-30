@@ -71,3 +71,105 @@ OPCION_FINALIZAR_EXPLORACION = 4
 INDICE_RECOLECTAR_MUESTRA = 1
 ENERGIA_MINIMA_ACTIVIDAD = 5   # energía de la actividad más barata
 
+# ------------------------------------------------------------
+# Funciones de entrada y validación
+# ------------------------------------------------------------
+def leerEnteroPositivo(mensaje, minimo):
+    """
+    Propósito: lee un número entero desde el teclado y lo repite
+               hasta que sea válido y mayor o igual que el mínimo.
+    Parámetros: mensaje (str): texto que se muestra al usuario.
+                minimo (int): menor valor aceptado.
+    Retorna: numero (int): valor válido ingresado por el usuario.
+    """
+    numero = minimo - 1
+    valido = False  # bandera: se mantiene en el ciclo hasta leer un dato válido
+
+    while not valido:
+        texto = input(mensaje).strip()
+        if texto.isdigit():
+            numero = int(texto)
+            if numero >= minimo:
+                valido = True
+            else:
+                print(f"El valor debe ser mayor o igual que {minimo}.")
+        else:
+            print("Dato no válido. Ingrese un número entero.")
+
+    return numero
+
+
+# ------------------------------------------------------------
+# Funciones de destinos: consulta, búsqueda y selección
+# ------------------------------------------------------------
+def mostrarDestinos():
+    """
+    Propósito: muestra todos los destinos registrados con su información.
+    Parámetros: ninguno.
+    Retorna: None.
+    """
+    print("\n--- Destinos disponibles ---")
+    for indice in range(len(INFO_DESTINOS)):
+        destino = INFO_DESTINOS[indice]
+        print(f"{indice + 1}. {destino['nombre']} | Ida: {destino['diasIda']} días | "
+              f"Regreso: {destino['diasRegreso']} días | "
+              f"Valor científico: {destino['valorCientifico']} puntos")
+
+
+def buscarDestino(nombreBuscado):
+    """
+    Propósito: busca un destino por nombre con búsqueda secuencial
+               (sin usar in ni index), sin distinguir mayúsculas.
+    Parámetros: nombreBuscado (str): nombre que escribió el usuario.
+    Retorna: posicion (int): índice del destino en DESTINOS o -1 si no existe.
+    """
+    posicion = -1
+    indice = 0
+    nombreNormalizado = nombreBuscado.strip().lower()
+
+    # Recorre la tupla hasta encontrarlo o llegar al final
+    while indice < len(DESTINOS) and posicion == -1:
+        if DESTINOS[indice].lower() == nombreNormalizado:
+            posicion = indice
+        indice = indice + 1
+
+    return posicion
+
+
+def consultarDestinos():
+    """
+    Propósito: muestra los destinos y permite buscar uno por nombre.
+    Parámetros: ninguno.
+    Retorna: None.
+    """
+    mostrarDestinos()
+    nombreBuscado = input("\nIngrese el nombre del destino a buscar: ")
+    posicion = buscarDestino(nombreBuscado)
+
+    if posicion == -1:
+        print(f"El destino '{nombreBuscado.strip()}' no se encuentra registrado.")
+    else:
+        destino = INFO_DESTINOS[posicion]
+        print(f"Destino encontrado: {destino['nombre']}")
+        print(f"Viaje de ida: {destino['diasIda']} días")
+        print(f"Viaje de regreso: {destino['diasRegreso']} días")
+        print(f"Valor científico: {destino['valorCientifico']} puntos")
+
+
+def seleccionarDestino():
+    """
+    Propósito: muestra los destinos y pide al usuario elegir uno válido.
+    Parámetros: ninguno.
+    Retorna: indiceDestino (int): posición del destino elegido en INFO_DESTINOS.
+    """
+    mostrarDestinos()
+    opcion = 0
+    # Se repite mientras la opción esté fuera del rango de destinos
+    while opcion < 1 or opcion > len(DESTINOS):
+        opcion = leerEnteroPositivo("Seleccione el destino: ", 1)
+        if opcion > len(DESTINOS):
+            print("Opción de destino no válida.")
+
+    indiceDestino = opcion - 1
+    return indiceDestino
+    
