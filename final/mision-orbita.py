@@ -353,6 +353,138 @@ def autorizarLanzamiento(mision, bitacora):
 
     return autorizado
 
+def seleccionarIncidente(diasViaje):
+    """
+    Propósito: permite indicar si ocurre una situación durante el viaje,
+               en qué día y cuántas unidades se pierden.
+    Parámetros: diasViaje (int): días del viaje de ida.
+    Retorna: incidente (dict): tipo, dia y cantidad del incidente.
+    """
+    print("\n¿Ocurre alguna situación durante el viaje?")
+    print("1. Ninguna")
+    print("2. Fuga de combustible")
+    print("3. Fuga de oxígeno")
+    print("4. Falla de energía")
+    print("5. Pérdida de provisiones")
+    tipo = 0
+    while tipo < INCIDENTE_NINGUNO or tipo > INCIDENTE_PERDIDA_PROVISIONES:
+        tipo = leerEnteroPositivo("Seleccione una opción: ", 1)
+        if tipo > INCIDENTE_PERDIDA_PROVISIONES:
+            print("Opción no válida.")
+
+    incidente = {"tipo": tipo, "dia": 0, "cantidad": 0}
+    if tipo != INCIDENTE_NINGUNO:
+        dia = 0
+        while dia < 1 or dia > diasViaje:
+            dia = leerEnteroPositivo(f"Día en que ocurre (1 a {diasViaje}): ", 1)
+            if dia > diasViaje:
+                print("Día fuera del rango del viaje.")
+        incidente["dia"] = dia
+        incidente["cantidad"] = leerEnteroPositivo("Unidades perdidas: ", 1)
+
+    return incidente
+
+
+def simularViaje(mision, bitacora):
+    """
+    Propósito: simula el viaje día por día, verificando los recursos antes
+               de consumirlos y vigilando el combustible de regreso.
+    Parámetros: mision (dict): estado de la misión (se actualiza).
+                bitacora (list): eventos de la misión.
+    Retorna: llego (bool): True si la nave alcanzó el destino.
+    """
+    incidente = seleccionarIncidente(mision["diasViaje"])
+    consumoOxigeno = mision["tripulantes"] * CONSUMO_OXIGENO_TRIPULANTE_DIA
+    consumoProvisiones = mision["tripulantes"] * CONSUMO_PROVISIONES_TRIPULANTE_DIA
+
+    diaActual = 0            # contador de días completados
+    puedeContinuar = True    # bandera: falsa si falta algún recurso
+    regresoAdvertido = False # evita repetir la advertencia de combustible
+
+    print(f"\n--- Viaje hacia {mision['destino']} ---")
+    while diaActual < mision["diasViaje"] and puedeContinuar:
+        diaSiguiente = diaActual + 1
+
+        # Situación durante el recorrido (si ocurre este día)
+        if incidente["tipo"] != INCIDENTE_NINGUNO and incidente["dia"] == diaSiguiente:
+            if incidente["tipo"] == INCIDENTE_FUGA_COMBUSTIBLE:
+                recurso = "combustible"
+                nombreRecurso = "combustible"
+            elif incidente["tipo"] == INCIDENTE_FUGA_OXIGENO:
+                recurso = "oxigeno"
+                nombreRecurso = "oxígeno"
+            elif incidente["tipo"] == INCIDENTE_FALLA_ENERGIA:
+                recurso = "energia"
+                nombreRecurso = "energía"
+            else:
+                recurso = "provisiones"
+                nombreRecurso = "provisiones"
+            perdida = incidente["cantidad"]
+            if perdida > mision[recurso]:
+                perdida = mision[recurso]   # no se permiten recursos negativos
+            mision[recurso] = mision[recurso] - perdida
+            print(f"¡Incidente en el día {diaSiguiente}! Se perdieron {perdida} unidades de {nombreRecurso}.")
+            bitacora.append(f"Incidente día {diaSiguiente}: pérdida de {perdida} de {nombreRecurso}.")
+
+        # Verificación previa: el día se realiza solo si alcanzan los cuatro recursos
+        if (mision["combustible"] >= CONSUMO_COMBUSTIBLE_DIA
+                and mision["oxigeno"] >= consumoOxigeno
+                and mision["energia"] >= CONSUMO_ENERGIA_DIA
+                and mision["provisiones"] >= consumoProvisiones):
+            mision["combustible"] = mision["combustible"] - CONSUMO_COMBUSTIBLE_DIA
+            mision["oxigeno"] = mision["oxigeno"] - consumoOxigeno
+            mision["energia"] = mision["energia"] - CONSUMO_ENERGIA_DIA
+            mision["provisiones"] = mision["provisiones"] - consumoProvisiones
+            diaActual = diaSiguiente
+            mision["diasTranscurridos"] = diaActual
+            print(f"Día {diaActual} | Combustible: {mision['combustible']} | "
+                  f"Oxígeno: {mision['oxigeno']} | Energía: {mision['energia']} | "
+                  f"Provisiones: {mision['provisiones']}")
+            bitacora.append(f"Día {diaActual} completado.")
+
+            # Protección del combustible de regreso: lo que falta de ida + el regreso
+            combustibleNecesario = ((mision["diasViaje"] - diaActual) * CONSUMO_COMBUSTIBLE_DIA
+                                    + mision["combustibleRegreso"])
+            if mision["combustible"] < combustibleNecesario and not regresoAdvertido:
+                print("Advertencia: el combustible de regreso está comprometido.")
+                bitacora.append("Advertencia: combustible de regreso comprometido.")
+                regresoAdvertido = True
+        else:
+            puedeContinuar = False
+            print(f"Viaje interrumpido en el día {diaSiguiente}.")
+            if mision["combustible"] < CONSUMO_COMBUSTIBLE_DIA:
+                print("Recurso insuficiente: combustible")
+            if mision["oxigeno"] < consumoOxigeno:
+                print("Recurso insuficiente: oxígeno")
+            if mision["energia"] < CONSUMO_ENERGIA_DIA:
+                print("Recurso insuficiente: energía")
+            if mision["provisiones"] < consumoProvisiones:
+                print("Recurso insuficiente: provisiones")
+            print(f"Días completados: {diaActual}")
+
+    llego = puedeContinuar
+    if llego:
+        mision["estado"] = ESTADO_EN_DESTINO
+        print(f"La nave llegó al destino en {diaActual} días.")
+        bitacora.append(f"{mision['destino']} alcanzado.")
+    else:
+        mision["estado"] = ESTADO_FALLIDA
+        bitacora.append(f"Viaje interrumpido en el día {diaActual + 1}. Misión fallida.")
+
+    return llego
+
+
+def haLlegadoAlDestino(mision):
+    """
+    Propósito: indica si la nave ya alcanzó el destino según su estado.
+    Parámetros: mision (dict): estado de la misión.
+    Retorna: llego (bool).
+    """
+    estado = mision["estado"]
+    llego = (estado == ESTADO_EN_DESTINO or estado == ESTADO_REGRESO_POSIBLE
+             or estado == ESTADO_VARADA)
+    return llego
+
 # ------------------------------------------------------------
 # Funciones de consulta: estado, bitácora y resumen final
 # ------------------------------------------------------------
@@ -442,6 +574,16 @@ def main():
                     autorizarLanzamiento(mision, bitacora)
                 else:
                     print("La misión ya fue lanzada.")
+            case 4:
+                if not hayMision:
+                    print("No se puede viajar: primero debe preparar una misión.")
+                elif mision["estado"] == ESTADO_AUTORIZADA:
+                    simularViaje(mision, bitacora)
+                elif (mision["estado"] == ESTADO_PREPARADA
+                      or mision["estado"] == ESTADO_NO_AUTORIZADA):
+                    print("No se puede viajar: el lanzamiento no ha sido autorizado.")
+                else:
+                    print("La misión ya realizó su viaje. No se puede iniciar nuevamente.")
             case 7:
                 mostrarBitacora(bitacora)
             case 9:
@@ -454,3 +596,4 @@ def main():
 
 # Único punto de ejecución del sistema
 main()
+
