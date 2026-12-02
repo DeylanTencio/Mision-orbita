@@ -473,6 +473,176 @@ def simularViaje(mision, bitacora):
 
     return llego
 
+# Funciones de exploración (Ejercicio 7)
+# ------------------------------------------------------------
+def realizarActividad(mision, actividad, puntuaciones, bitacora):
+    """
+    Propósito: ejecuta una actividad si hay energía y provisiones suficientes.
+    Parámetros: mision (dict): estado de la misión.
+                actividad (dict): datos de la actividad elegida.
+                puntuaciones (list): puntuaciones obtenidas.
+                bitacora (list): eventos de la misión.
+    Retorna: realizada (bool): True si la actividad se pudo realizar.
+    """
+    realizada = (mision["energia"] >= actividad["energia"]
+                 and mision["provisiones"] >= actividad["provisiones"])
+
+    if realizada:
+        mision["energia"] = mision["energia"] - actividad["energia"]
+        mision["provisiones"] = mision["provisiones"] - actividad["provisiones"]
+        mision["actividades"] = mision["actividades"] + 1        # contador
+        mision["puntos"] = mision["puntos"] + actividad["puntos"]  # acumulador
+        puntuaciones.append(actividad["puntos"])
+        print(f"Actividad realizada: {actividad['nombre']}. Puntos obtenidos: {actividad['puntos']}")
+        bitacora.append(f"{actividad['nombre']} realizada (+{actividad['puntos']} puntos).")
+    else:
+        print("Recursos insuficientes para realizar la actividad. La exploración finaliza.")
+
+    return realizada
+
+
+def ejecutarExploracion(mision, puntuaciones, bitacora):
+    """
+    Propósito: presenta el menú de actividades mientras se cumplan las tres
+               condiciones de permanencia.
+    Parámetros: mision (dict): estado de la misión.
+                puntuaciones (list): puntuaciones obtenidas.
+                bitacora (list): eventos de la misión.
+    Retorna: actividadesSesion (int): actividades realizadas en esta exploración.
+    """
+    actividadesSesion = 0         # contador de actividades de esta exploración
+    finalizar = False             # condición 1: el usuario no ha finalizado
+    recursosSuficientes = True    # condición 2: la última actividad se pudo hacer
+
+    print(f"\n--- Exploración en {mision['destino']} ---")
+    # Condición 3: queda energía para al menos la actividad más barata
+    while (not finalizar and recursosSuficientes
+           and mision["energia"] >= ENERGIA_MINIMA_ACTIVIDAD):
+        print(f"\nEnergía: {mision['energia']} | Provisiones: {mision['provisiones']}")
+        for indice in range(len(ACTIVIDADES)):
+            actividad = ACTIVIDADES[indice]
+            print(f"{indice + 1}. {actividad['nombre']} (energía {actividad['energia']}, "
+                  f"provisiones {actividad['provisiones']}, puntos {actividad['puntos']})")
+        print(f"{OPCION_FINALIZAR_EXPLORACION}. Finalizar exploración")
+        opcion = leerEnteroPositivo("Seleccione una actividad: ", 0)
+
+        match opcion:
+            case 1 | 2 | 3:
+                indiceActividad = opcion - 1
+                recursosSuficientes = realizarActividad(
+                    mision, ACTIVIDADES[indiceActividad], puntuaciones, bitacora)
+                if recursosSuficientes:
+                    actividadesSesion = actividadesSesion + 1
+                    if indiceActividad == INDICE_RECOLECTAR_MUESTRA:
+                        mision["muestras"] = mision["muestras"] + 1
+                        bitacora.append("Muestra recolectada.")
+            case 4:
+                finalizar = True
+            case _:
+                print("Opción no válida.")
+
+    if not finalizar and recursosSuficientes:
+        print("No queda energía para ninguna actividad. La exploración finaliza.")
+
+    mision["exploracionRealizada"] = True
+    bitacora.append("Exploración finalizada.")
+    print("\n--- Resumen de la exploración ---")
+    print(f"Actividades realizadas: {mision['actividades']}")
+    print(f"Muestras recolectadas: {mision['muestras']}")
+    print(f"Puntos científicos: {mision['puntos']}")
+    print(f"Energía restante: {mision['energia']} unidades")
+    print(f"Provisiones restantes: {mision['provisiones']} unidades")
+
+    return actividadesSesion
+
+def verificarCombustibleRegreso(combustible, combustibleRegreso):
+    """
+    Propósito: determina si el combustible alcanza para regresar.
+    Parámetros: combustible (int): combustible disponible.
+                combustibleRegreso (int): combustible requerido para regresar.
+    Retorna: tupla (regresoPosible: bool, combustibleDespues: int).
+    """
+    regresoPosible = combustible >= combustibleRegreso
+    combustibleDespues = combustible - combustibleRegreso
+    return regresoPosible, combustibleDespues
+
+
+def calcularDiasSupervivencia(tripulantes, oxigeno, provisiones, energia):
+    """
+    Propósito: estima los días completos que sobrevive una tripulación varada.
+    Parámetros: tripulantes (int), oxigeno (int), provisiones (int), energia (int).
+    Retorna: tupla (diasSupervivencia: int, recursoCritico: str).
+    """
+    consumoOxigeno = tripulantes * CONSUMO_OXIGENO_TRIPULANTE_DIA
+    consumoProvisiones = tripulantes * CONSUMO_PROVISIONES_TRIPULANTE_DIA
+    diasOxigeno = oxigeno // consumoOxigeno
+    diasProvisiones = provisiones // consumoProvisiones
+    diasEnergia = energia // CONSUMO_ENERGIA_DIA
+
+    # Menor valor sin usar min()
+    diasSupervivencia = diasOxigeno
+    if diasProvisiones < diasSupervivencia:
+        diasSupervivencia = diasProvisiones
+    if diasEnergia < diasSupervivencia:
+        diasSupervivencia = diasEnergia
+
+    # Recurso(s) crítico(s): todos los que empatan con el menor
+    recursoCritico = ""
+    if diasOxigeno == diasSupervivencia:
+        recursoCritico = "oxígeno"
+    if diasProvisiones == diasSupervivencia:
+        if recursoCritico == "":
+            recursoCritico = "provisiones"
+        else:
+            recursoCritico = recursoCritico + ", provisiones"
+    if diasEnergia == diasSupervivencia:
+        if recursoCritico == "":
+            recursoCritico = "energía"
+        else:
+            recursoCritico = recursoCritico + ", energía"
+
+    return diasSupervivencia, recursoCritico
+
+
+def evaluarRegreso(mision, bitacora):
+    """
+    Propósito: muestra si el regreso es posible; si no, declara la
+               tripulación varada y calcula su supervivencia.
+    Parámetros: mision (dict): estado de la misión (se actualiza).
+                bitacora (list): eventos de la misión.
+    Retorna: regresoPosible (bool).
+    """
+    regresoPosible, combustibleDespues = verificarCombustibleRegreso(
+        mision["combustible"], mision["combustibleRegreso"])
+
+    print("\n--- Verificación del regreso ---")
+    if regresoPosible:
+        mision["estado"] = ESTADO_REGRESO_POSIBLE
+        print("Estado de regreso: REGRESO POSIBLE")
+        print(f"Combustible disponible: {mision['combustible']} unidades")
+        print(f"Combustible requerido para regresar: {mision['combustibleRegreso']} unidades")
+        print(f"Combustible después del regreso: {combustibleDespues} unidades")
+        bitacora.append("Combustible de regreso verificado.")
+    else:
+        mision["estado"] = ESTADO_VARADA
+        diasSupervivencia, recursoCritico = calcularDiasSupervivencia(
+            mision["tripulantes"], mision["oxigeno"], mision["provisiones"], mision["energia"])
+        mision["diasSupervivencia"] = diasSupervivencia
+        mision["recursoCritico"] = recursoCritico
+        print("Estado de regreso: REGRESO NO POSIBLE")
+        print("La tripulación ha quedado varada.")
+        print(f"Combustible disponible: {mision['combustible']} | "
+              f"requerido: {mision['combustibleRegreso']}")
+        print(f"Días estimados de supervivencia: {diasSupervivencia}")
+        if recursoCritico.count(",") > 0:
+            print(f"Existen varios recursos críticos: {recursoCritico}")
+        else:
+            print(f"Recurso crítico: {recursoCritico}")
+        bitacora.append("Combustible de regreso insuficiente.")
+        bitacora.append("Tripulación varada.")
+        bitacora.append(f"Supervivencia estimada: {diasSupervivencia} días.")
+
+    return regresoPosible
 
 def haLlegadoAlDestino(mision):
     """
@@ -584,6 +754,20 @@ def main():
                     print("No se puede viajar: el lanzamiento no ha sido autorizado.")
                 else:
                     print("La misión ya realizó su viaje. No se puede iniciar nuevamente.")
+            case 5:
+                if not hayMision or not haLlegadoAlDestino(mision):
+                    print("No se puede explorar: la nave todavía no ha alcanzado el destino.")
+                elif mision["exploracionRealizada"]:
+                    print("La exploración de este destino ya fue realizada.")
+                else:
+                    ejecutarExploracion(mision, puntuaciones, bitacora)
+# Regla: al terminar la exploración se verifica de nuevo el regreso
+                    evaluarRegreso(mision, bitacora)
+            case 6:
+                if hayMision and haLlegadoAlDestino(mision):
+                    evaluarRegreso(mision, bitacora)
+                else:
+                    print("El regreso solo se verifica cuando la nave está en el destino.")
             case 7:
                 mostrarBitacora(bitacora)
             case 9:
