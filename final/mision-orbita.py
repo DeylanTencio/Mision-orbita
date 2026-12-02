@@ -913,7 +913,7 @@ def main():
                     print("La exploración de este destino ya fue realizada.")
                 else:
                     ejecutarExploracion(mision, puntuaciones, bitacora)
-# Regla: al terminar la exploración se verifica de nuevo el regreso
+                    # Regla: al terminar la exploración se verifica de nuevo el regreso
                     evaluarRegreso(mision, bitacora)
             case 6:
                 if hayMision and haLlegadoAlDestino(mision):
