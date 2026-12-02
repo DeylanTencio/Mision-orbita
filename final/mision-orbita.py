@@ -926,6 +926,13 @@ def main():
                 mostrarResultadosCientificos(puntuaciones)
             case 9:
                 consultarDestinos()
+            case 10:
+                if not hayMision:
+                    print("No hay una misión preparada.")
+                elif haLlegadoAlDestino(mision) or mision["estado"] == ESTADO_FALLIDA:
+                    mostrarResumenFinal(mision)
+                else:
+                    print("La misión todavía no ha viajado; no existe un resultado final.")
             case 11:
                 print("Programa finalizado. ¡Hasta la próxima misión!")
             case _:
