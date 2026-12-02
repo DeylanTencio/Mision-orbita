@@ -352,3 +352,105 @@ def autorizarLanzamiento(mision, bitacora):
         bitacora.append("Lanzamiento no autorizado.")
 
     return autorizado
+
+# ------------------------------------------------------------
+# Funciones de consulta: estado, bitácora y resumen final
+# ------------------------------------------------------------
+def mostrarEstadoMision(mision):
+    """
+    Propósito: muestra el estado actual de la misión.
+    Parámetros: mision (dict): estado de la misión.
+    Retorna: None.
+    """
+    print("\n--- Estado de la misión ---")
+    print(f"Misión: {mision['nombre']} | Destino: {mision['destino']} | "
+          f"Tripulantes: {mision['tripulantes']}")
+    print(f"Estado actual: {mision['estado']}")
+    print(f"Días transcurridos: {mision['diasTranscurridos']} de {mision['diasViaje']}")
+    print(f"Combustible: {mision['combustible']} | Requerido para llegar: "
+          f"{mision['combustibleIda']} | Requerido para regresar: {mision['combustibleRegreso']}")
+    print(f"Oxígeno: {mision['oxigeno']} | Energía: {mision['energia']} | "
+          f"Provisiones: {mision['provisiones']}")
+    print(f"Puntos científicos: {mision['puntos']} | Muestras: {mision['muestras']}")
+    if mision["estado"] == ESTADO_VARADA:
+        print(f"Días estimados de supervivencia: {mision['diasSupervivencia']}")
+
+
+def mostrarBitacora(bitacora):
+    """
+    Propósito: muestra los eventos de la bitácora numerados en orden.
+    Parámetros: bitacora (list): eventos de la misión.
+    Retorna: None.
+    """
+    print("\n--- Bitácora de la misión ---")
+    if len(bitacora) == 0:
+        print("La bitácora está vacía.")
+    for indice in range(len(bitacora)):
+        print(f"{indice + 1}. {bitacora[indice]}")
+
+
+# ------------------------------------------------------------
+# Programa principal: menú y coordinación del sistema
+# ------------------------------------------------------------
+def main():
+    """
+    Propósito: coordina el sistema mediante el menú principal y controla
+               el orden de las operaciones con el estado de la misión.
+    Parámetros: ninguno.
+    Retorna: None.
+    """
+    mision = {"estado": ESTADO_SIN_PREPARAR}
+    bitacora = []
+    puntuaciones = []
+    opcion = 0
+
+    print("=== MISIÓN ÓRBITA - Simulador de exploración espacial ===")
+    while opcion != OPCION_FINALIZAR:
+        print("\n========== MENÚ PRINCIPAL ==========")
+        print("1. Preparar nueva misión")
+        print("2. Consultar estado de la misión")
+        print("3. Evaluar condiciones de lanzamiento")
+        print("4. Iniciar viaje")
+        print("5. Realizar exploración")
+        print("6. Verificar condiciones para el regreso")
+        print("7. Consultar bitácora")
+        print("8. Consultar resultados científicos")
+        print("9. Consultar y buscar destinos")
+        print("10. Resumen final de la misión")
+        print("11. Finalizar programa")
+        opcion = leerEnteroPositivo("Seleccione una opción: ", 0)
+        hayMision = mision["estado"] != ESTADO_SIN_PREPARAR
+
+        match opcion:
+            case 1:
+                mision = prepararMision()
+                bitacora = []
+                puntuaciones = []
+                bitacora.append(f"Misión creada: {mision['nombre']} hacia {mision['destino']}.")
+                print("Misión preparada correctamente.")
+            case 2:
+                if hayMision:
+                    mostrarEstadoMision(mision)
+                else:
+                    print("No hay una misión preparada.")
+            case 3:
+                if not hayMision:
+                    print("Primero debe preparar una misión.")
+                elif (mision["estado"] == ESTADO_PREPARADA
+                      or mision["estado"] == ESTADO_NO_AUTORIZADA
+                      or mision["estado"] == ESTADO_AUTORIZADA):
+                    autorizarLanzamiento(mision, bitacora)
+                else:
+                    print("La misión ya fue lanzada.")
+            case 7:
+                mostrarBitacora(bitacora)
+            case 9:
+                consultarDestinos()
+            case 11:
+                print("Programa finalizado. ¡Hasta la próxima misión!")
+            case _:
+                print("Opción no válida. Intente de nuevo.")
+
+
+# Único punto de ejecución del sistema
+main()
