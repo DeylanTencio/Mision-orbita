@@ -644,6 +644,100 @@ def evaluarRegreso(mision, bitacora):
 
     return regresoPosible
 
+# Funciones de resultados científicos (estadísticas y ordenamiento)
+# ------------------------------------------------------------
+def calcularEstadisticas(puntuaciones):
+    """
+    Propósito: calcula cantidad, total, promedio, mayor y menor puntuación
+               con recorridos propios (sin sum, min ni max).
+    Parámetros: puntuaciones (list): puntuaciones obtenidas.
+    Retorna: estadisticas (dict): cantidad, total, promedio, mayor y menor.
+    """
+    cantidad = len(puntuaciones)
+    total = 0      # acumulador
+    mayor = 0
+    menor = 0
+    promedio = 0.0
+
+    if cantidad > 0:
+        mayor = puntuaciones[0]
+        menor = puntuaciones[0]
+        for indice in range(cantidad):
+            puntaje = puntuaciones[indice]
+            total = total + puntaje
+            if puntaje > mayor:
+                mayor = puntaje
+            if puntaje < menor:
+                menor = puntaje
+        promedio = total / cantidad
+
+    estadisticas = {"cantidad": cantidad, "total": total, "promedio": promedio,
+                    "mayor": mayor, "menor": menor}
+    return estadisticas
+
+
+def ordenarPuntuaciones(puntuaciones, ascendente):
+    """
+    Propósito: ordena una copia de las puntuaciones con el método de burbuja.
+    Parámetros: puntuaciones (list): puntuaciones originales (no se modifican).
+                ascendente (bool): True de menor a mayor, False de mayor a menor.
+    Retorna: ordenadas (list): nueva lista ordenada.
+    """
+    ordenadas = []
+    for indice in range(len(puntuaciones)):
+        ordenadas.append(puntuaciones[indice])
+
+    cantidad = len(ordenadas)
+    for pasada in range(cantidad - 1):
+        for indice in range(cantidad - 1 - pasada):
+            if ascendente:
+                debeIntercambiar = ordenadas[indice] > ordenadas[indice + 1]
+            else:
+                debeIntercambiar = ordenadas[indice] < ordenadas[indice + 1]
+            if debeIntercambiar:
+                temporal = ordenadas[indice]
+                ordenadas[indice] = ordenadas[indice + 1]
+                ordenadas[indice + 1] = temporal
+
+    return ordenadas
+
+
+def mostrarResultadosCientificos(puntuaciones):
+    """
+    Propósito: submenú para ver estadísticas y ordenar las puntuaciones.
+    Parámetros: puntuaciones (list): puntuaciones obtenidas.
+    Retorna: None.
+    """
+    opcion = 0
+    while opcion != OPCION_VOLVER:
+        print("\n--- Resultados científicos ---")
+        print("1. Ver puntuaciones y estadísticas")
+        print("2. Ordenar de menor a mayor")
+        print("3. Ordenar de mayor a menor")
+        print("4. Volver al menú principal")
+        opcion = leerEnteroPositivo("Seleccione una opción: ", 0)
+
+        match opcion:
+            case 1:
+                estadisticas = calcularEstadisticas(puntuaciones)
+                if estadisticas["cantidad"] == 0:
+                    print("No se han realizado actividades científicas.")
+                else:
+                    print(f"Puntuaciones: {puntuaciones}")
+                    print(f"Cantidad de actividades: {estadisticas['cantidad']}")
+                    print(f"Total de puntos: {estadisticas['total']}")
+                    print(f"Promedio por actividad: {estadisticas['promedio']:.2f}")
+                    print(f"Mayor puntuación: {estadisticas['mayor']}")
+                    print(f"Menor puntuación: {estadisticas['menor']}")
+            case 2:
+                print(f"Menor a mayor: {ordenarPuntuaciones(puntuaciones, True)}")
+            case 3:
+                print(f"Mayor a menor: {ordenarPuntuaciones(puntuaciones, False)}")
+            case 4:
+                print("Volviendo al menú principal.")
+            case _:
+                print("Opción no válida.")
+
 def haLlegadoAlDestino(mision):
     """
     Propósito: indica si la nave ya alcanzó el destino según su estado.
@@ -690,6 +784,64 @@ def mostrarBitacora(bitacora):
     for indice in range(len(bitacora)):
         print(f"{indice + 1}. {bitacora[indice]}")
 
+def determinarEstadoFinal(mision):
+    """
+    Propósito: determina el estado final de la misión.
+    Parámetros: mision (dict): estado de la misión.
+    Retorna: estadoFinal (str).
+    """
+    regresoPosible, combustibleDespues = verificarCombustibleRegreso(
+        mision["combustible"], mision["combustibleRegreso"])
+
+    if not haLlegadoAlDestino(mision):
+        estadoFinal = "Misión fallida"
+    elif mision["actividades"] > 0 and regresoPosible:
+        estadoFinal = "Misión exitosa"
+    elif mision["actividades"] > 0:
+        estadoFinal = "Misión parcialmente exitosa"
+    else:
+        estadoFinal = "Misión sin exploración"
+
+    return estadoFinal
+
+
+def mostrarResumenFinal(mision):
+    """
+    Propósito: muestra el resumen final con misión, recursos,
+               exploración, regreso y estado final.
+    Parámetros: mision (dict): estado de la misión.
+    Retorna: None.
+    """
+    regresoPosible, combustibleDespues = verificarCombustibleRegreso(
+        mision["combustible"], mision["combustibleRegreso"])
+
+    print("\n========== RESUMEN FINAL DE LA MISIÓN ==========")
+    print("[Misión]")
+    print(f"Nombre: {mision['nombre']} | Destino: {mision['destino']} | "
+          f"Tripulantes: {mision['tripulantes']}")
+    print(f"Duración prevista: {mision['diasViaje']} días | "
+          f"Días completados: {mision['diasTranscurridos']}")
+    print("[Recursos]")
+    print(f"Combustible restante: {mision['combustible']} | Requerido para regresar: "
+          f"{mision['combustibleRegreso']} | Diferencia: {combustibleDespues}")
+    print(f"Oxígeno: {mision['oxigeno']} | Energía: {mision['energia']} | "
+          f"Provisiones: {mision['provisiones']}")
+    print("[Exploración]")
+    print(f"Actividades: {mision['actividades']} | Muestras: {mision['muestras']} | "
+          f"Puntos científicos: {mision['puntos']}")
+    print("[Regreso]")
+    if not haLlegadoAlDestino(mision):
+        print("La nave no alcanzó el destino.")
+    elif regresoPosible:
+        print(f"Combustible requerido: {mision['combustibleRegreso']} | Disponible: "
+              f"{mision['combustible']} | Después del regreso: {combustibleDespues}")
+    else:
+        diasSupervivencia, recursoCritico = calcularDiasSupervivencia(
+            mision["tripulantes"], mision["oxigeno"], mision["provisiones"], mision["energia"])
+        print("La tripulación está varada.")
+        print(f"Días estimados de supervivencia: {diasSupervivencia} | "
+              f"Recurso limitante: {recursoCritico}")
+    print(f"ESTADO FINAL: {determinarEstadoFinal(mision)}")
 
 # ------------------------------------------------------------
 # Programa principal: menú y coordinación del sistema
@@ -770,6 +922,8 @@ def main():
                     print("El regreso solo se verifica cuando la nave está en el destino.")
             case 7:
                 mostrarBitacora(bitacora)
+            case 8:
+                mostrarResultadosCientificos(puntuaciones)
             case 9:
                 consultarDestinos()
             case 11:
